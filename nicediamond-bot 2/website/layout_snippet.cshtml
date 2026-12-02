@@ -1,0 +1,9 @@
+<!-- Put this in the shared layout or footer, where the site knows the visitor is logged in.
+     Adjust the login check to match how your site tracks logins (User.Identity, Session, etc.).
+     The script is sent only to logged-in visitors, so anonymous visitors never see the chat. -->
+@if (User.Identity.IsAuthenticated)
+{
+    <script src="https://YOUR-CHATBOT-ADDRESS/widget.js"
+            data-token="@InventoryChatToken.Create(System.Configuration.ConfigurationManager.AppSettings["InventoryChatSecret"])"
+            defer></script>
+}
