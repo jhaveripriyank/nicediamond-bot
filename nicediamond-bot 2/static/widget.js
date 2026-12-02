@@ -41,6 +41,7 @@
 .panel{position:fixed;right:20px;bottom:20px;z-index:2147483001;width:400px;max-width:calc(100vw - 24px);height:640px;max-height:calc(100vh - 40px);\
  background:var(--bg);border-radius:16px;box-shadow:0 12px 48px rgba(10,20,40,.28);display:none;flex-direction:column;overflow:hidden;border:1px solid var(--line)}\
 .panel.open{display:flex}\
+@media(min-width:521px){.panel.big{width:min(760px,calc(100vw - 40px));height:min(88vh,920px)}}\
 .hd{background:var(--ink);color:#fff;padding:14px 16px;display:flex;align-items:center;justify-content:space-between}\
 .hd b{font-size:15px;letter-spacing:.2px}.hd small{display:block;opacity:.7;font-size:12px;margin-top:1px}\
 .x{background:none;border:0;color:#fff;font-size:22px;line-height:1;cursor:pointer;padding:4px 8px;border-radius:6px}\
@@ -60,6 +61,8 @@
 .cards{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 8px;scroll-snap-type:x proximity;align-self:stretch;margin:0 -4px}\
 .card{flex:0 0 220px;scroll-snap-align:start;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}\
 .img{height:130px;background:#eceef2 center/cover no-repeat;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:12px}\
+a.img{display:flex;text-decoration:none;cursor:zoom-in}\
+.vid{position:relative;aspect-ratio:16/9;background:#000}.vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}\
 .cb{padding:10px 11px;display:flex;flex-direction:column;gap:4px;flex:1}\
 .t{font-weight:650}.s{color:var(--ink2);font-size:13px}.n{color:var(--mute);font-size:12px;max-height:2.9em;overflow:hidden}\
 .pr{font-weight:700;font-size:16px;margin-top:2px}.pr small{font-weight:400;color:var(--mute);font-size:12px}\
@@ -80,7 +83,7 @@ textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:10px;padd
 <div class="nd">\
  <button class="fab" aria-label="Open diamond inventory chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20M9 3 7 9l5 12 5-12-2-6"/></svg>Ask about inventory</button>\
  <section class="panel" role="dialog" aria-label="Diamond inventory chat">\
-  <div class="hd"><div><b></b><small>Search our live inventory</small></div><button class="x" aria-label="Close chat">&times;</button></div>\
+  <div class="hd"><div><b></b><small>Search our live inventory</small></div><div><button class="x exp" aria-label="Expand chat" title="Expand">&#x2922;</button><button class="x" aria-label="Close chat">&times;</button></div></div>\
   <div class="log" role="log" aria-live="polite"></div>\
   <div class="ft"><form><textarea rows="1" maxlength="1000" aria-label="Your message" placeholder="e.g. 2ct oval, G-H, VS2 or better"></textarea><button class="send" aria-label="Send">&#10148;</button></form>\
   <div class="note">Availability and prices are subject to confirmation by our team.</div></div>\
@@ -132,8 +135,13 @@ textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:10px;padd
       var links = '';
       if (safeUrl(c.video_url)) links += '<a class="btn alt" target="_blank" rel="noopener noreferrer" href="' + esc(watchUrl(c.video_url)) + '">Video</a>';
       if (safeUrl(c.certificate_image_url)) links += '<a class="btn alt" target="_blank" rel="noopener noreferrer" href="' + esc(safeUrl(c.certificate_image_url)) + '">Certificate</a>';
+      var vid = safeUrl(c.video_url);
+      var player = /\/embed\//.test(vid)
+        ? '<div class="vid"><iframe src="' + esc(vid) + '" title="Video of stock ' + esc(c.stock_number) + '" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>'
+        : '';
       el.innerHTML =
-        '<div class="img"' + (img ? '' : '>No image') + (img ? ' role="img" aria-label="' + esc(c.shape) + ' diamond"></div>' : '</div>') +
+        (img ? '<a class="img" href="' + esc(img) + '" target="_blank" rel="noopener noreferrer" aria-label="Open full photo of stock ' + esc(c.stock_number) + '"></a>' : '<div class="img">No image</div>') +
+        player +
         '<div class="cb"><div class="t">' + esc(c.carat) + ' ct ' + esc(c.shape) + '</div>' +
         (sub ? '<div class="s">' + sub + '</div>' : '') +
         (c.measurements_mm ? '<div class="n">' + esc(c.measurements_mm) + ' mm</div>' : '') +
@@ -204,7 +212,12 @@ textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:10px;padd
   function close() { panel.classList.remove('open'); fab.style.display = ''; fab.focus(); }
 
   fab.onclick = open;
-  $('.x').onclick = close;
+  $('.x:not(.exp)').onclick = close;
+  $('.exp').onclick = function () {
+    var big = panel.classList.toggle('big');
+    this.setAttribute('aria-label', big ? 'Shrink chat' : 'Expand chat');
+    this.title = big ? 'Shrink' : 'Expand';
+  };
   panel.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
   form.addEventListener('submit', function (e) { e.preventDefault(); var t = ta.value; ta.value = ''; ta.style.height = ''; ask(t); });
   ta.addEventListener('keydown', function (e) {
