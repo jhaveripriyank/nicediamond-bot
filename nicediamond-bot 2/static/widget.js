@@ -46,6 +46,7 @@
 .x{background:none;border:0;color:#fff;font-size:22px;line-height:1;cursor:pointer;padding:4px 8px;border-radius:6px}\
 .x:hover{background:rgba(255,255,255,.12)}\
 .log{flex:1;overflow-y:auto;padding:14px;background:var(--soft);display:flex;flex-direction:column;gap:10px}\
+.log>*{flex-shrink:0}\
 .m{max-width:88%;padding:9px 12px;border-radius:14px;white-space:normal;word-wrap:break-word}\
 .m.bot{background:#fff;border:1px solid var(--line);align-self:flex-start;border-bottom-left-radius:4px}\
 .m.me{background:var(--ink);color:#fff;align-self:flex-end;border-bottom-right-radius:4px}\
