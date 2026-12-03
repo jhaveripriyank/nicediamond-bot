@@ -469,6 +469,26 @@ def health():
             "prices_shown": inv.SHOW_PRICES, "login_required": bool(WIDGET_SECRET)}
 
 
+class HoldIn(BaseModel):
+    stock_number: str
+
+
+@app.post("/api/hold")
+def hold(body: HoldIn, request: Request):
+    """One-click hold request from a stone card. Sends the signed-in customer's details to sales."""
+    customer = check_access(request)
+    check_rate(request.client.host if request.client else "unknown")
+    stock = (body.stock_number or "").strip()[:40]
+    if not stock:
+        raise HTTPException(400, "Missing stock number.")
+    if not customer.get("name") or not (customer.get("email") or customer.get("phone")):
+        raise HTTPException(400, "We couldn't find your contact details, so this hold request can't be sent. Please contact Nice Diamonds directly.")
+    out = run_tool("request_quote_or_hold", {"stock_numbers": [stock], "request_type": "hold"}, customer)
+    if "error" in out:
+        raise HTTPException(400, out["error"])
+    return {"ok": True, "message": f"Hold request sent to our sales team for stock #{stock}. They will confirm with you shortly."}
+
+
 @app.post("/api/chat")
 def chat(body: ChatIn, request: Request):
     customer = check_access(request)
