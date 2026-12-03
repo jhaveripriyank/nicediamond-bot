@@ -471,18 +471,32 @@ def health():
 
 class HoldIn(BaseModel):
     stock_number: str
+    name: str | None = None
+    company: str | None = None
+    email: str | None = None
+    phone: str | None = None
 
 
 @app.post("/api/hold")
 def hold(body: HoldIn, request: Request):
-    """One-click hold request from a stone card. Sends the signed-in customer's details to sales."""
+    """One-click hold request from a stone card. Uses the signed-in customer's details;
+    if the login has none, the customer can type them in (manual fallback)."""
     customer = check_access(request)
     check_rate(request.client.host if request.client else "unknown")
     stock = (body.stock_number or "").strip()[:40]
     if not stock:
         raise HTTPException(400, "Missing stock number.")
+    for key in ("name", "company", "email", "phone"):
+        typed = (getattr(body, key) or "").strip()[:200]
+        if typed and not customer.get(key):
+            customer[key] = typed
+    if customer.get("email") and "@" not in customer["email"]:
+        raise HTTPException(400, "That email address doesn't look right. Please check it and try again.")
     if not customer.get("name") or not (customer.get("email") or customer.get("phone")):
-        raise HTTPException(400, "We couldn't find your contact details, so this hold request can't be sent. Please contact Nice Diamonds directly.")
+        raise HTTPException(400, detail={
+            "code": "need_details",
+            "message": "Please enter your name and an email or phone number.",
+        })
     out = run_tool("request_quote_or_hold", {"stock_numbers": [stock], "request_type": "hold"}, customer)
     if "error" in out:
         raise HTTPException(400, out["error"])
