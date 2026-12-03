@@ -276,8 +276,7 @@ def run_tool(name: str, args: dict, customer: dict | None = None) -> dict:
                         f"Stock #{s_no}: {d.get('carat')} ct {d.get('shape')}, {d.get('color')}, "
                         f"{d.get('clarity')} clarity, {d.get('measurements_mm') or 'measurements n/a'}, "
                         f"lab {d.get('lab') or 'none'}, certificate {d.get('certificate_number') or 'n/a'}, "
-                        f"quoted total ${d.get('total_price')} (${d.get('price_per_carat')}/ct), "
-                        f"CSV total ${inv.csv_total(str(s_no))}, "
+                        f"total ${d.get('total_price')} (${d.get('price_per_carat')}/ct), "
                         f"treatments: {d.get('treatments') or 'none listed'}")
                 notify_sales(f"Nice Diamonds {kind} request: {stocks} from {who or 'customer'}",
                              f"Type: {kind}\nStones:\n" + "\n".join(stone_lines) + "\n\n"
