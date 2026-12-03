@@ -265,9 +265,21 @@ def run_tool(name: str, args: dict, customer: dict | None = None) -> dict:
             stocks = ", ".join(str(s) for s in (args.get("stock_numbers") or []))
             out = inv.record_request(args.get("stock_numbers"), who, contact, kind, notes)
             if out.get("ok"):
-                notify_sales(f"Nice Diamonds {kind} request from {who or 'customer'}",
-                             f"Type: {kind}\nStock numbers: {stocks}\nName: {who}\n"
-                             f"Contact used: {contact}\n{notes or ''}\n")
+                stone_lines = []
+                for s_no in (args.get("stock_numbers") or []):
+                    d = inv.get_diamond(str(s_no))
+                    if "error" in d:
+                        stone_lines.append(f"Stock #{s_no}: details not found")
+                        continue
+                    stone_lines.append(
+                        f"Stock #{s_no}: {d.get('carat')} ct {d.get('shape')}, {d.get('color')} color, "
+                        f"{d.get('clarity')} clarity, {d.get('measurements_mm') or 'measurements n/a'}, "
+                        f"lab {d.get('lab') or 'none'}, certificate {d.get('certificate_number') or 'n/a'}, "
+                        f"total ${d.get('total_price')} (${d.get('price_per_carat')}/ct), "
+                        f"treatments: {d.get('treatments') or 'none listed'}")
+                notify_sales(f"Nice Diamonds {kind} request: {stocks} from {who or 'customer'}",
+                             f"Type: {kind}\nStones:\n" + "\n".join(stone_lines) + "\n\n"
+                             f"Name: {who}\nContact used: {contact}\n{notes or ''}\n")
             return out
         return {"error": f"unknown tool {name}"}
     except TypeError as e:  # bad argument names from the model
