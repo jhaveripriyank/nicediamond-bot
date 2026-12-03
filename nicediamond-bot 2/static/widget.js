@@ -73,7 +73,7 @@ a.img{display:flex;text-decoration:none;cursor:zoom-in}\
 .b.w{background:var(--goldbg);border-color:#e7d6a8;color:#6a4f12}\
 .act{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}\
 .btn{font-family:inherit;font-weight:600;font-size:12px;border:1px solid var(--ink);background:var(--ink);color:#fff;padding:6px 10px;border-radius:8px;cursor:pointer;text-decoration:none}\
-.btn.alt{background:#fff;color:var(--ink)}.btn:hover{opacity:.88}\
+.btn.alt{background:#fff;color:var(--ink)}.btn.hold{background:var(--gold);border-color:var(--gold)}.btn:hover{opacity:.88}\
 .ft{border-top:1px solid var(--line);background:#fff;padding:10px}\
 form{display:flex;gap:8px;align-items:flex-end}\
 textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-family:inherit;font-size:14px;line-height:1.35;color:var(--ink);max-height:96px;min-height:40px}\
@@ -119,6 +119,29 @@ textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:10px;padd
     log.appendChild(d); scroll(); return d;
   }
 
+  function holdStock(stock, btn) {
+    btn.disabled = true;
+    btn.textContent = 'Requesting...';
+    var headers = { 'Content-Type': 'application/json' };
+    if (TOKEN) headers['Authorization'] = 'Bearer ' + TOKEN;
+    fetch(API + '/api/hold', {
+      method: 'POST', headers: headers,
+      body: JSON.stringify({ stock_number: stock })
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) throw new Error(j.detail || 'Could not send the hold request. Please try again.');
+        return j;
+      });
+    }).then(function (j) {
+      btn.textContent = 'Hold requested';
+      addMsg(j.message, 'bot');
+    }).catch(function (e) {
+      btn.disabled = false;
+      btn.textContent = 'Hold';
+      addMsg(e.message, 'err');
+    });
+  }
+
   function addCards(cards) {
     if (!cards || !cards.length) return;
     var wrap = document.createElement('div');
@@ -150,7 +173,7 @@ textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:10px;padd
         (c.measurements_mm ? '<div class="n">' + esc(c.measurements_mm) + ' mm</div>' : '') +
         '<div class="bd">' + badges.join('') + '</div>' + price +
         '<div class="n">Stock #' + esc(c.stock_number) + '</div>' +
-        '<div class="act"><button class="btn" data-stock="' + esc(c.stock_number) + '">Ask about this</button>' + links + '</div></div>';
+        '<div class="act"><button class="btn" data-stock="' + esc(c.stock_number) + '">Ask about this</button><button class="btn hold" data-hold="' + esc(c.stock_number) + '">Hold</button>' + links + '</div></div>';
       if (img) { // set via style property so the URL can never break out of an attribute
         var im = el.querySelector('.img');
         im.style.backgroundImage = 'url("' + img.replace(/["\\\n\r]/g, '') + '")';
@@ -158,6 +181,8 @@ textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:10px;padd
       wrap.appendChild(el);
     });
     wrap.addEventListener('click', function (e) {
+      var h = e.target.closest('button[data-hold]');
+      if (h) { holdStock(h.getAttribute('data-hold'), h); return; }
       var b = e.target.closest('button[data-stock]');
       if (b) ask('Tell me more about stock #' + b.getAttribute('data-stock') + ', and how I can request a hold or quote.');
     });
