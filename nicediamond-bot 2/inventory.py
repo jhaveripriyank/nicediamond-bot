@@ -305,7 +305,7 @@ def search_inventory(
     min_price_per_carat=None, max_price_per_carat=None, min_total_price=None, max_total_price=None,
     lab=None, cut_grade=None, fluorescence=None, untreated_only=False, pairs_only=False,
     has_video=False, certified_only=False, rose_cut=None, keyword=None,
-    sort="best_match", limit=6,
+    sort="best_match", limit=10,
 ) -> dict:
     df = INV
     m = pd.Series(True, index=df.index)
@@ -419,7 +419,7 @@ def search_inventory(
         else:
             hits = hits.sort_values(["_exact", "_has_img", "total"])
 
-    limit = max(1, min(int(limit or 6), 10))
+    limit = max(1, min(int(limit or 10), 10))
     results = [to_card(r) for r in hits.head(limit).itertuples()]
     summary = {
         "total_matches": total,
