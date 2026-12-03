@@ -183,7 +183,6 @@ textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:10px;padd
 
   function emailResults(cards, reply) {
     var lines = [];
-    if (reply) lines.push(reply, '');
     cards.forEach(function (c) {
       var parts = [c.carat + ' ct ' + c.shape];
       var sub = [c.color, c.clarity].filter(Boolean).join(' \u00b7 ');
@@ -202,9 +201,7 @@ textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:10px;padd
       if (safeUrl(c.certificate_image_url)) parts.push('Certificate: ' + c.certificate_image_url);
       lines.push(parts.join('\n'), '');
     });
-    lines.push('Availability and prices are subject to confirmation by our team.');
     var body = lines.join('\n');
-    if (body.length > 1800) body = body.slice(0, 1800) + '\n\n(List shortened. Ask us for the rest.)';
     window.location.href = 'mailto:?subject=' + encodeURIComponent('Diamonds from Nice Diamonds') +
       '&body=' + encodeURIComponent(body);
   }
