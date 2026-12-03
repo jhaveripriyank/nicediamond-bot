@@ -164,11 +164,56 @@ TOOLS = [
 SALES_EMAIL = os.environ.get("SALES_EMAIL", "sales@nicediamond.com")
 
 
+def _send_brevo(api_key: str, subject: str, body: str) -> None:
+    payload = {
+        "sender": {"email": os.environ.get("BREVO_FROM", SALES_EMAIL), "name": "Nice Diamonds Chat"},
+        "to": [{"email": SALES_EMAIL}],
+        "subject": subject,
+        "textContent": body,
+    }
+    try:
+        r = httpx.post("https://api.brevo.com/v3/smtp/email", json=payload, timeout=30,
+                       headers={"api-key": api_key, "accept": "application/json"})
+        if r.status_code in (200, 201, 202):
+            print("sales email sent (Brevo)", flush=True)
+        else:
+            print(f"sales email failed (Brevo {r.status_code}): {r.text[:300]}", flush=True)
+    except httpx.HTTPError as e:
+        print(f"sales email failed (Brevo): {type(e).__name__}: {e}", flush=True)
+
+
+def _send_sendgrid(api_key: str, subject: str, body: str) -> None:
+    sender = os.environ.get("SENDGRID_FROM", SALES_EMAIL)
+    payload = {
+        "personalizations": [{"to": [{"email": SALES_EMAIL}]}],
+        "from": {"email": sender},
+        "subject": subject,
+        "content": [{"type": "text/plain", "value": body}],
+    }
+    try:
+        r = httpx.post("https://api.sendgrid.com/v3/mail/send", json=payload, timeout=30,
+                       headers={"Authorization": "Bearer " + api_key})
+        if r.status_code in (200, 202):
+            print("sales email sent (SendGrid)", flush=True)
+        else:
+            print(f"sales email failed (SendGrid {r.status_code}): {r.text[:300]}", flush=True)
+    except httpx.HTTPError as e:
+        print(f"sales email failed (SendGrid): {type(e).__name__}: {e}", flush=True)
+
+
 def notify_sales(subject: str, body: str) -> None:
     """Email a hold/quote request to the sales team in the background. The request is always saved to leads.jsonl too."""
+    brevo_key = os.environ.get("BREVO_API_KEY", "")
+    if brevo_key:  # web API over HTTPS, which hosts like Render allow
+        threading.Thread(target=_send_brevo, args=(brevo_key, subject, body), daemon=True).start()
+        return
+    api_key = os.environ.get("SENDGRID_API_KEY", "")
+    if api_key:
+        threading.Thread(target=_send_sendgrid, args=(api_key, subject, body), daemon=True).start()
+        return
     host = os.environ.get("SMTP_HOST", "")
     if not host:
-        print("sales email not sent: SMTP_HOST is not set", flush=True)
+        print("sales email not sent: no SENDGRID_API_KEY or SMTP_HOST set", flush=True)
         return
 
     def send() -> None:
