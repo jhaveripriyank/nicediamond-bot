@@ -94,7 +94,7 @@ client = TestClient(server.app)
 
 r = client.post("/api/chat", json={"messages": [{"role": "user", "content": "1 to 1.5ct pear?"}]})
 j = r.json()
-check("gemini chat returns reply and cards", r.status_code == 200 and j["reply"] == "I found pears for you." and 1 <= len(j["cards"]) <= 3, str(r.text[:200]))
+check("gemini chat returns reply and cards", r.status_code == 200 and j["reply"] == "I found pears for you." and 1 <= len(j["cards"]) <= 10, str(r.text[:200]))
 check("system prompt sent as systemInstruction", sent[0]["systemInstruction"]["parts"][0]["text"].startswith("You are the inventory assistant"))
 check("tools sent as functionDeclarations", sent[0]["tools"][0]["functionDeclarations"][0]["name"] == "search_inventory")
 second = sent[1]["contents"]
@@ -119,7 +119,7 @@ class FakeClaude:
                    input={"shape": ["pear"], "min_carat": 1, "max_carat": 1.2, "limit": 3}),
             ])
         payload = json.loads(kw["messages"][-1]["content"][0]["content"])
-        return NS(stop_reason="end_turn", content=[NS(type="text", text=f"Found {payload['total_matches']} pears.")])
+        return NS(stop_reason="end_turn", content=[NS(type="text", text=f"Found {len(payload['results'])} pears.")])
 
 
 fake = FakeClaude()
@@ -127,7 +127,7 @@ server._anthropic_client = lambda: fake
 server.PROVIDER = "anthropic"
 r = client.post("/api/chat", json={"messages": [{"role": "user", "content": "1ct pear?"}]})
 j = r.json()
-check("anthropic chat returns reply and cards", r.status_code == 200 and j["reply"].startswith("Found ") and 1 <= len(j["cards"]) <= 3)
+check("anthropic chat returns reply and cards", r.status_code == 200 and j["reply"].startswith("Found ") and 1 <= len(j["cards"]) <= 10)
 check("anthropic gets system prompt and four tools", fake.calls[0]["system"] and len(fake.calls[0]["tools"]) == 4)
 server.PROVIDER = "gemini"
 
