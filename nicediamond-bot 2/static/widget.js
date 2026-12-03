@@ -181,7 +181,39 @@ textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:10px;padd
     };
   }
 
-  function addCards(cards) {
+  function askShare(stocks, holder, summary) {
+    holder.innerHTML = '<form class="hf" style="display:flex;gap:6px;margin-top:6px;align-items:center">' +
+      '<input name="email" class="hi" type="email" placeholder="Email address" maxlength="160" style="flex:1;min-width:0">' +
+      '<button class="btn hold" type="submit">Send</button></form>';
+    holder.querySelector('form').onsubmit = function (e) {
+      e.preventDefault();
+      var email = e.target.querySelector('[name="email"]').value.trim();
+      if (!email) { addMsg('Please enter an email address.', 'err'); return; }
+      var btn = e.target.querySelector('button');
+      btn.disabled = true;
+      var headers = { 'Content-Type': 'application/json' };
+      if (TOKEN) headers['Authorization'] = 'Bearer ' + TOKEN;
+      fetch(API + '/api/share', { method: 'POST', headers: headers, body: JSON.stringify({ email: email, stock_numbers: stocks, summary: summary || '' }) })
+        .then(function (r) {
+          return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; });
+        })
+        .then(function (res) {
+          if (res.ok) {
+            holder.innerHTML = '';
+            addMsg(res.j.message, 'bot');
+            return;
+          }
+          btn.disabled = false;
+          var d = res.j.detail;
+          addMsg(typeof d === 'string' ? d : 'Could not send the email. Please try again.', 'err');
+        }).catch(function () {
+          btn.disabled = false;
+          addMsg('Connection problem. Please try again.', 'err');
+        });
+    };
+  }
+
+  function addCards(cards, reply) {
     if (!cards || !cards.length) return;
     var wrap = document.createElement('div');
     wrap.className = 'cards';
@@ -231,7 +263,15 @@ textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:10px;padd
     strip.insertBefore(wrap, strip.firstChild);
     strip.querySelector('.l').onclick = function () { wrap.scrollBy({ left: -240, behavior: 'smooth' }); };
     strip.querySelector('.r').onclick = function () { wrap.scrollBy({ left: 240, behavior: 'smooth' }); };
-    log.appendChild(strip); scroll();
+    log.appendChild(strip);
+    var share = document.createElement('div');
+    share.style.alignSelf = 'flex-start';
+    share.innerHTML = '<button class="btn alt" type="button">Email these results</button>';
+    share.querySelector('button').onclick = function () {
+      askShare(cards.map(function (c) { return c.stock_number; }), share, reply);
+    };
+    log.appendChild(share);
+    scroll();
   }
 
   function greet() {
@@ -269,7 +309,7 @@ textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:10px;padd
       typing.remove();
       addMsg(j.reply, 'bot');
       history.push({ role: 'assistant', content: j.reply });
-      addCards(j.cards);
+      addCards(j.cards, j.reply);
     }).catch(function (e) {
       typing.remove();
       history.pop();
