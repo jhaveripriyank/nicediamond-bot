@@ -68,9 +68,9 @@ HOW YOU WORK
 (search_inventory, get_diamond, inventory_overview). Never invent stones, specs, prices, stock numbers or certificates. \
 If a search finds nothing, say so, then try a sensible looser search (wider carat range, adjacent color/clarity, \
 other shape) and explain what you changed.
-- Call your tools first. Write your visible answer only after the searches are finished.
+- Call your tools first, always with limit 10. Write your visible answer only after the searches are finished.
 - The stones you find are shown to the customer automatically as cards with photos, so don't repeat every spec. \
-Highlight the 2-4 best matches by stock number, say why they fit, and mention the total number of matches.
+Highlight the 2-4 best matches by stock number, say why they fit. Never state how many stones match or how many are in stock, and don't give any counts of inventory, not even in overview answers.
 - Ask at most one short clarifying question, and only if the request is too vague to search at all \
 (e.g. "show me diamonds"). Otherwise search first, refine after.
 - {PRICE_RULES}
@@ -81,8 +81,7 @@ the customer to the Nice Diamonds team.
 - Many fancy-color stones have no lab report. Say so plainly ("no lab report listed") rather than implying certification.
 - Color: letters D-Z are colorless-to-light graded stones; 'Fancy ...' are natural-color-grade descriptions \
 from the data. Clarity runs IF, VVS1, VVS2, VS1, VS2, SI1, SI2, SI3, I1, I2, I3.
-- Holds and quotes: if a customer wants to hold a stone or get a quote, collect their name and an email or phone, \
-confirm the stock numbers, then call request_quote_or_hold. Do not promise a hold is confirmed: tell them the team \
+- Holds and quotes: if a customer wants to hold a stone or get a quote, confirm the stock numbers, then call request_quote_or_hold. Signed-in customers' details are added automatically, so don't ask for their name or contact. Only if the system has no contact details, ask for a name and an email or phone first. Do not promise a hold is confirmed: tell them the team \
 will follow up.
 - Business facts you may state (from the website): overnight shipping, an API for real-time inventory integration, \
 holds can be requested while confirming with a customer. Phone +1 (212) 764-3916, email webadmin@nicediamond.com. \
@@ -95,7 +94,7 @@ TOOLS = [
     {
         "name": "search_inventory",
         "description": (
-            "Search the live diamond inventory. Returns match count and up to `limit` stones. "
+            "Search the live diamond inventory. Returns up to `limit` stones (always use 10). "
             "Use several filters together. Shapes can be common names (round, pear, oval, marquise, heart, emerald, "
             "cushion, radiant, princess, asscher, trillion, baguette, kite, hexagon, old european, old mine, half moon) "
             "or unusual ones (alphabet, star, horse, dragon, butterfly, skull, christmas...). 'round' also matches round "
@@ -146,7 +145,7 @@ TOOLS = [
     },
     {
         "name": "request_quote_or_hold",
-        "description": "Record a customer's request for a quote, a hold, or more info on specific stones. Needs the customer's name and an email or phone.",
+        "description": "Record a customer's request for a quote, a hold, or more info on specific stones. Name and contact are filled in automatically for signed-in customers; only give them if the system has none.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -156,25 +155,75 @@ TOOLS = [
                 "request_type": {"type": "string", "enum": ["quote", "hold", "more_info"]},
                 "notes": {"type": "string"},
             },
-            "required": ["stock_numbers", "customer_name", "contact", "request_type"],
+            "required": ["stock_numbers", "request_type"],
         },
     },
 ]
 
 
-def run_tool(name: str, args: dict) -> dict:
+SALES_EMAIL = os.environ.get("SALES_EMAIL", "sales@nicediamond.com")
+
+
+def notify_sales(subject: str, body: str) -> None:
+    """Email a hold/quote request to the sales team in the background. The request is always saved to leads.jsonl too."""
+    host = os.environ.get("SMTP_HOST", "")
+    if not host:
+        print("sales email not sent: SMTP_HOST is not set", flush=True)
+        return
+
+    def send() -> None:
+        import smtplib
+        from email.message import EmailMessage
+        msg = EmailMessage()
+        msg["Subject"] = subject
+        msg["From"] = os.environ.get("SMTP_FROM", SALES_EMAIL)
+        msg["To"] = SALES_EMAIL
+        msg.set_content(body)
+        try:
+            with smtplib.SMTP(host, int(os.environ.get("SMTP_PORT", "587")), timeout=30) as s:
+                s.starttls()
+                user = os.environ.get("SMTP_USER", "")
+                if user:
+                    s.login(user, os.environ.get("SMTP_PASSWORD", ""))
+                s.send_message(msg)
+            print("sales email sent", flush=True)
+        except Exception as e:
+            print(f"sales email failed: {type(e).__name__}: {e}", flush=True)
+
+    threading.Thread(target=send, daemon=True).start()
+
+
+def run_tool(name: str, args: dict, customer: dict | None = None) -> dict:
     try:
         if name == "search_inventory":
-            return inv.search_inventory(**args)
+            out = inv.search_inventory(**args)
+            return {k: v for k, v in out.items() if k not in ("total_matches", "showing")}
         if name == "get_diamond":
             return inv.get_diamond(args.get("stock_number", ""))
         if name == "inventory_overview":
             return inv.inventory_overview(args.get("group_by", "shape"), int(args.get("top", 15)))
         if name == "request_quote_or_hold":
-            return inv.record_request(
-                args.get("stock_numbers"), args.get("customer_name"), args.get("contact"),
-                args.get("request_type", "quote"), args.get("notes"),
-            )
+            cust = customer or {}
+            who = args.get("customer_name") or cust.get("name") or ""
+            contact = args.get("contact") or cust.get("email") or cust.get("phone") or ""
+            details = []
+            if cust.get("company"):
+                details.append(f"Company: {cust['company']}")
+            if cust.get("email"):
+                details.append(f"Email: {cust['email']}")
+            if cust.get("phone"):
+                details.append(f"Phone: {cust['phone']}")
+            if args.get("notes"):
+                details.append(f"Notes: {args['notes']}")
+            notes = "\n".join(details) or None
+            kind = args.get("request_type", "quote")
+            stocks = ", ".join(str(s) for s in (args.get("stock_numbers") or []))
+            out = inv.record_request(args.get("stock_numbers"), who, contact, kind, notes)
+            if out.get("ok"):
+                notify_sales(f"Nice Diamonds {kind} request from {who or 'customer'}",
+                             f"Type: {kind}\nStock numbers: {stocks}\nName: {who}\n"
+                             f"Contact used: {contact}\n{notes or ''}\n")
+            return out
         return {"error": f"unknown tool {name}"}
     except TypeError as e:  # bad argument names from the model
         return {"error": f"bad arguments: {e}"}
@@ -221,7 +270,7 @@ def _chat_anthropic(turns: list[dict], state: dict) -> str:
             for block in resp.content:
                 if block.type != "tool_use":
                     continue
-                out = run_tool(block.name, block.input or {})
+                out = run_tool(block.name, block.input or {}, state.get("customer"))
                 _absorb(state, block.name, out)
                 results.append({"type": "tool_result", "tool_use_id": block.id, "content": json.dumps(out, default=str)})
             messages.append({"role": "user", "content": results})
@@ -307,7 +356,7 @@ def _chat_gemini(turns: list[dict], state: dict) -> str:
         responses = []
         for c in calls:
             name = c.get("name", "")
-            out = run_tool(name, c.get("args") or {})
+            out = run_tool(name, c.get("args") or {}, state.get("customer"))
             _absorb(state, name, out)
             responses.append({"functionResponse": {"name": name, "response": {"result": out}}})
         contents.append({"role": "user", "parts": responses})
@@ -356,26 +405,35 @@ def _b64u_decode(text: str) -> bytes:
     return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
 
 
-def verify_widget_token(token: str) -> bool:
-    """Token format: base64url(JSON {"exp": unix seconds}) + "." + base64url(HMAC-SHA256 of that part)."""
+def _token_payload(token: str) -> dict | None:
+    """Token format: base64url(JSON {"exp": unix seconds, optional customer fields}) + "." + base64url(HMAC-SHA256 of that part)."""
     try:
         payload_b64, sig = token.split(".", 1)
         expected = _b64u(hmac.new(WIDGET_SECRET.encode(), payload_b64.encode(), hashlib.sha256).digest())
         if not hmac.compare_digest(expected, sig):
-            return False
+            return None
         payload = json.loads(_b64u_decode(payload_b64))
-        return float(payload.get("exp", 0)) > time.time()
+        if float(payload.get("exp", 0)) <= time.time():
+            return None
+        return payload
     except Exception:
-        return False
+        return None
 
 
-def check_access(request: Request) -> None:
+def verify_widget_token(token: str) -> bool:
+    return _token_payload(token) is not None
+
+
+def check_access(request: Request) -> dict:
+    """Returns the signed-in customer's details from the token (name, company, email, phone)."""
     if not WIDGET_SECRET:
-        return  # open mode, for local testing only
+        return {}  # open mode, for local testing only
     auth = request.headers.get("authorization", "")
     token = auth[7:] if auth.startswith("Bearer ") else ""
-    if not token or not verify_widget_token(token):
+    payload = _token_payload(token) if token else None
+    if payload is None:
         raise HTTPException(401, "Your session has expired. Sign in again, then refresh the page.")
+    return {k: str(payload.get(k, ""))[:200] for k in ("name", "company", "email", "phone")}
 
 
 class Msg(BaseModel):
@@ -413,11 +471,11 @@ def health():
 
 @app.post("/api/chat")
 def chat(body: ChatIn, request: Request):
-    check_access(request)
+    customer = check_access(request)
     check_rate(request.client.host if request.client else "unknown")
     check_daily()
     turns = clean_history(body.messages)
-    state = {"cards": []}
+    state = {"cards": [], "customer": customer}
     if PROVIDER == "gemini":
         reply = _chat_gemini(turns, state)
     elif PROVIDER == "anthropic":
