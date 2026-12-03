@@ -80,6 +80,7 @@ textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:10px;padd
 .send{border:0;background:var(--gold);color:#fff;width:42px;height:40px;border-radius:10px;cursor:pointer;font-size:18px}\
 .send:disabled{opacity:.45;cursor:default}\
 .note{font-size:11px;color:var(--mute);text-align:center;margin-top:6px}\
+.hi{border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-family:inherit;font-size:14px;color:var(--ink);background:#fff}\
 @media(max-width:520px){.panel{right:0;bottom:0;width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0}}\
 @media(prefers-reduced-motion:reduce){.dots i{animation:none}}\
 </style>\
@@ -122,24 +123,62 @@ textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:10px;padd
   function holdStock(stock, btn) {
     btn.disabled = true;
     btn.textContent = 'Requesting...';
+    submitHold(stock, {}, btn, null);
+  }
+
+  function submitHold(stock, details, btn, box) {
     var headers = { 'Content-Type': 'application/json' };
     if (TOKEN) headers['Authorization'] = 'Bearer ' + TOKEN;
-    fetch(API + '/api/hold', {
-      method: 'POST', headers: headers,
-      body: JSON.stringify({ stock_number: stock })
-    }).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (j) {
-        if (!r.ok) throw new Error(j.detail || 'Could not send the hold request. Please try again.');
-        return j;
+    var body = Object.assign({ stock_number: stock }, details);
+    fetch(API + '/api/hold', { method: 'POST', headers: headers, body: JSON.stringify(body) })
+      .then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; });
+      })
+      .then(function (res) {
+        var j = res.j, detail = j.detail;
+        if (res.ok) {
+          if (box) box.remove();
+          btn.disabled = true;
+          btn.textContent = 'Hold requested';
+          addMsg(j.message, 'bot');
+          return;
+        }
+        if (box) { var sb = box.querySelector('button'); if (sb) sb.disabled = false; }
+        if (detail && detail.code === 'need_details' && !box) {
+          btn.disabled = false; btn.textContent = 'Hold';
+          askHoldDetails(stock, btn);
+          return;
+        }
+        var msg = typeof detail === 'string' ? detail : ((detail && detail.message) || 'Could not send the hold request. Please try again.');
+        btn.disabled = false; btn.textContent = 'Hold';
+        addMsg(msg, 'err');
+      }).catch(function () {
+        btn.disabled = false; btn.textContent = 'Hold';
+        addMsg('Connection problem. Please try again.', 'err');
       });
-    }).then(function (j) {
-      btn.textContent = 'Hold requested';
-      addMsg(j.message, 'bot');
-    }).catch(function (e) {
-      btn.disabled = false;
-      btn.textContent = 'Hold';
-      addMsg(e.message, 'err');
-    });
+  }
+
+  function askHoldDetails(stock, btn) {
+    var box = document.createElement('div');
+    box.className = 'm bot';
+    box.innerHTML = '<div>To send the hold request for stock #' + esc(stock) + ', please enter your details:</div>' +
+      '<form class="hf" style="margin-top:8px;display:flex;flex-direction:column;gap:6px">' +
+      '<input name="name" class="hi" placeholder="Your name *" maxlength="120">' +
+      '<input name="company" class="hi" placeholder="Company" maxlength="120">' +
+      '<input name="email" class="hi" type="email" placeholder="Email" maxlength="160">' +
+      '<input name="phone" class="hi" type="tel" placeholder="Phone" maxlength="40">' +
+      '<div class="note" style="text-align:left">Enter an email or a phone number.</div>' +
+      '<button class="btn hold" type="submit">Send hold request</button></form>';
+    log.appendChild(box); scroll();
+    box.querySelector('form').onsubmit = function (e) {
+      e.preventDefault();
+      var f = e.target;
+      var get = function (k) { return f.querySelector('[name="' + k + '"]').value.trim(); };
+      var d = { name: get('name'), company: get('company'), email: get('email'), phone: get('phone') };
+      if (!d.name || (!d.email && !d.phone)) { addMsg('Please enter your name and an email or phone number.', 'err'); return; }
+      f.querySelector('button').disabled = true;
+      submitHold(stock, d, btn, box);
+    };
   }
 
   function addCards(cards) {
