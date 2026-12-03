@@ -58,7 +58,10 @@
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}\
 .chip{border:1px solid var(--line);background:#fff;color:var(--ink2);padding:6px 10px;border-radius:999px;font-family:inherit;font-size:13px;cursor:pointer}\
 .chip:hover{border-color:var(--gold);color:var(--ink)}\
-.cards{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 8px;scroll-snap-type:x proximity;align-self:stretch;margin:0 -4px}\
+.strip{position:relative;align-self:stretch;min-width:0}\
+.arr{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--ink);box-shadow:0 2px 8px rgba(10,20,40,.18);cursor:pointer;font-size:22px;line-height:1;display:flex;align-items:center;justify-content:center;padding:0}\
+.arr:hover{border-color:var(--gold)}.arr.l{left:-6px}.arr.r{right:-6px}\
+.cards{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 8px;scroll-snap-type:x proximity;margin:0 -4px}\
 .card{flex:0 0 220px;scroll-snap-align:start;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}\
 .img{height:130px;background:#eceef2 center/cover no-repeat;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:12px}\
 a.img{display:flex;text-decoration:none;cursor:zoom-in}\
@@ -158,7 +161,13 @@ textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:10px;padd
       var b = e.target.closest('button[data-stock]');
       if (b) ask('Tell me more about stock #' + b.getAttribute('data-stock') + ', and how I can request a hold or quote.');
     });
-    log.appendChild(wrap); scroll();
+    var strip = document.createElement('div');
+    strip.className = 'strip';
+    strip.innerHTML = '<button class="arr l" aria-label="Scroll cards left">&#8249;</button><button class="arr r" aria-label="Scroll cards right">&#8250;</button>';
+    strip.insertBefore(wrap, strip.firstChild);
+    strip.querySelector('.l').onclick = function () { wrap.scrollBy({ left: -240, behavior: 'smooth' }); };
+    strip.querySelector('.r').onclick = function () { wrap.scrollBy({ left: 240, behavior: 'smooth' }); };
+    log.appendChild(strip); scroll();
   }
 
   function greet() {
