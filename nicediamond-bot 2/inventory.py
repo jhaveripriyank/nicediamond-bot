@@ -36,6 +36,9 @@ class InventoryError(Exception):
 
 LEADS_PATH = Path(os.environ.get("LEADS_FILE", BASE_DIR / "leads.jsonl"))
 SHOW_PRICES = os.environ.get("SHOW_PRICES", "true").lower() not in ("0", "false", "no")
+# Customers are quoted the CSV price plus this markup. The CSV itself is never changed.
+PRICE_MARKUP = 0.10
+MARKUP_FACTOR = 1 + PRICE_MARKUP
 
 CLARITY_ORDER = ["IF", "VVS1", "VVS2", "VS1", "VS2", "SI1", "SI2", "SI3", "I1", "I2", "I3"]
 COLOR_ORDER = list("DEFGHIJKLMNOPQRSTUVWXYZ")
@@ -234,10 +237,40 @@ _BY_STOCK = {s: i for i, s in INV["stock"].items()}
 
 # ----------------------------------------------------------------------------- cards
 
+def quoted(csv_value) -> float:
+    """The price a customer sees: the CSV price plus the markup."""
+    return round(float(csv_value) * MARKUP_FACTOR, 2)
+
+
+def csv_total(stock_number: str):
+    """The raw CSV total for internal use (sales email), or None if unknown."""
+    i = _BY_STOCK.get(str(stock_number).strip())
+    return None if i is None else round(float(INV.loc[i, "total"]), 2)
+
+
+def expand_pairs(stock_numbers) -> list:
+    """A pair is two stock numbers. If a stone is part of a pair, include its partner too."""
+    out = []
+    for s in stock_numbers:
+        s = str(s).strip()
+        for x in (s, _pair_partner(s)):
+            if x and x in _BY_STOCK and x not in out:
+                out.append(x)
+    return out
+
+
+def _pair_partner(stock: str):
+    i = _BY_STOCK.get(stock)
+    if i is None:
+        return None
+    partner = INV.loc[i, "pair_with"]
+    return None if partner is None or str(partner) in ("", "<NA>", "nan") else str(partner).strip()
+
+
 def _price_fields(row) -> dict:
     if not SHOW_PRICES:
         return {}
-    return {"price_per_carat": round(float(row.ppc), 2), "total_price": round(float(row.total), 2)}
+    return {"price_per_carat": quoted(row.ppc), "total_price": quoted(row.total)}
 
 
 def _val(v):
@@ -357,14 +390,15 @@ def search_inventory(
     if ints:
         m &= df["fancy_intensity"].str.lower().isin(ints)
 
+    # Customer budgets are in quoted (marked-up) prices, so compare them with the CSV price divided by the markup.
     if min_price_per_carat is not None:
-        m &= df["ppc"] >= float(min_price_per_carat)
+        m &= df["ppc"] * MARKUP_FACTOR >= float(min_price_per_carat)
     if max_price_per_carat is not None:
-        m &= df["ppc"] <= float(max_price_per_carat)
+        m &= df["ppc"] * MARKUP_FACTOR <= float(max_price_per_carat)
     if min_total_price is not None:
-        m &= df["total"] >= float(min_total_price)
+        m &= df["total"] * MARKUP_FACTOR >= float(min_total_price)
     if max_total_price is not None:
-        m &= df["total"] <= float(max_total_price)
+        m &= df["total"] * MARKUP_FACTOR <= float(max_total_price)
 
     labs = [l.strip().lower() for l in _as_list(lab) if l and l.strip()]
     if labs:
@@ -427,7 +461,7 @@ def search_inventory(
         "carat_range_of_matches": [float(hits["carat"].min()), float(hits["carat"].max())],
     }
     if SHOW_PRICES:
-        summary["total_price_range_of_matches"] = [round(float(hits["total"].min()), 2), round(float(hits["total"].max()), 2)]
+        summary["total_price_range_of_matches"] = [quoted(hits["total"].min()), quoted(hits["total"].max())]
     summary["results"] = results
     return summary
 
