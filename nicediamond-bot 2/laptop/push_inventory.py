@@ -127,13 +127,25 @@ def checkin(note: str) -> None:
 
 # ----------------------------------------------------------------------- FTP
 
+class _SessionReuseFTP_TLS(ftplib.FTP_TLS):
+    """Reuse the control connection's TLS session for file transfers.
+    Many FTPS servers (FileZilla Server, vsftpd, ProFTPD) require this. Without it,
+    the download stops partway with SSLEOFError even though login works."""
+
+    def ntransfercmd(self, cmd, rest=None):
+        conn, size = ftplib.FTP.ntransfercmd(self, cmd, rest)
+        if self._prot_p:
+            conn = self.context.wrap_socket(conn, server_hostname=self.host, session=self.sock.session)
+        return conn, size
+
+
 def connect() -> ftplib.FTP:
     if CONFIG["ftp_encryption"] == "explicit":
         ctx = ssl.create_default_context()
         if not CONFIG["ftp_tls_verify"]:
             ctx.check_hostname = False
             ctx.verify_mode = ssl.CERT_NONE
-        ftp: ftplib.FTP = ftplib.FTP_TLS(context=ctx, timeout=CONFIG["timeout"])
+        ftp: ftplib.FTP = _SessionReuseFTP_TLS(context=ctx, timeout=CONFIG["timeout"])
     else:
         ftp = ftplib.FTP(timeout=CONFIG["timeout"])
     ftp.connect(CONFIG["ftp_host"], CONFIG["ftp_port"])
