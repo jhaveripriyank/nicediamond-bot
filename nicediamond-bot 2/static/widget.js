@@ -181,36 +181,32 @@ textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:10px;padd
     };
   }
 
-  function askShare(stocks, holder, summary) {
-    holder.innerHTML = '<form class="hf" style="display:flex;gap:6px;margin-top:6px;align-items:center">' +
-      '<input name="email" class="hi" type="email" placeholder="Email address" maxlength="160" style="flex:1;min-width:0">' +
-      '<button class="btn hold" type="submit">Send</button></form>';
-    holder.querySelector('form').onsubmit = function (e) {
-      e.preventDefault();
-      var email = e.target.querySelector('[name="email"]').value.trim();
-      if (!email) { addMsg('Please enter an email address.', 'err'); return; }
-      var btn = e.target.querySelector('button');
-      btn.disabled = true;
-      var headers = { 'Content-Type': 'application/json' };
-      if (TOKEN) headers['Authorization'] = 'Bearer ' + TOKEN;
-      fetch(API + '/api/share', { method: 'POST', headers: headers, body: JSON.stringify({ email: email, stock_numbers: stocks, summary: summary || '' }) })
-        .then(function (r) {
-          return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; });
-        })
-        .then(function (res) {
-          if (res.ok) {
-            holder.innerHTML = '';
-            addMsg(res.j.message, 'bot');
-            return;
-          }
-          btn.disabled = false;
-          var d = res.j.detail;
-          addMsg(typeof d === 'string' ? d : 'Could not send the email. Please try again.', 'err');
-        }).catch(function () {
-          btn.disabled = false;
-          addMsg('Connection problem. Please try again.', 'err');
-        });
-    };
+  function emailResults(cards, reply) {
+    var lines = [];
+    if (reply) lines.push(reply, '');
+    cards.forEach(function (c) {
+      var parts = [c.carat + ' ct ' + c.shape];
+      var sub = [c.color, c.clarity].filter(Boolean).join(' \u00b7 ');
+      if (sub) parts.push(sub);
+      if (c.measurements_mm) parts.push(c.measurements_mm + ' mm');
+      var badges = [];
+      if (c.treatments) badges.push('Treatment: ' + c.treatments);
+      if (c.lab) badges.push('Lab: ' + c.lab);
+      if (c.pair_with_stock_number) badges.push(c.pair_separable === false ? 'Pair (sold together)' : 'Pair');
+      if (c.cut_grade) badges.push('Cut: ' + c.cut_grade);
+      if (badges.length) parts.push(badges.join(' | '));
+      if (c.total_price != null) parts.push(money(c.total_price) + '  ' + money(c.price_per_carat) + '/ct');
+      parts.push('Stock #' + c.stock_number);
+      if (safeUrl(c.image_url)) parts.push('Photo: ' + c.image_url);
+      if (safeUrl(c.video_url)) parts.push('Video: ' + watchUrl(c.video_url));
+      if (safeUrl(c.certificate_image_url)) parts.push('Certificate: ' + c.certificate_image_url);
+      lines.push(parts.join('\n'), '');
+    });
+    lines.push('Availability and prices are subject to confirmation by our team.');
+    var body = lines.join('\n');
+    if (body.length > 1800) body = body.slice(0, 1800) + '\n\n(List shortened. Ask us for the rest.)';
+    window.location.href = 'mailto:?subject=' + encodeURIComponent('Diamonds from Nice Diamonds') +
+      '&body=' + encodeURIComponent(body);
   }
 
   function addCards(cards, reply) {
@@ -267,9 +263,7 @@ textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:10px;padd
     var share = document.createElement('div');
     share.style.alignSelf = 'flex-start';
     share.innerHTML = '<button class="btn alt" type="button">Email these results</button>';
-    share.querySelector('button').onclick = function () {
-      askShare(cards.map(function (c) { return c.stock_number; }), share, reply);
-    };
+    share.querySelector('button').onclick = function () { emailResults(cards, reply); };
     log.appendChild(share);
     scroll();
   }
