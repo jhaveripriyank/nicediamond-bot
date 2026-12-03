@@ -15,11 +15,13 @@ from __future__ import annotations
 
 import base64
 import collections
+import ftplib
 import hashlib
 import hmac
 import io
 import json
 import os
+import ssl
 import threading
 import time
 from datetime import datetime, timezone
@@ -545,6 +547,18 @@ def _ftp_done(result: str, error: str | None = None) -> str:
     return result
 
 
+class _SessionReuseFTP_TLS(ftplib.FTP_TLS):
+    """Reuse the control connection's TLS session for file transfers.
+    Many FTPS servers (FileZilla Server, vsftpd, ProFTPD) require this. Without it,
+    the download stops partway with SSLEOFError even though login works."""
+
+    def ntransfercmd(self, cmd, rest=None):
+        conn, size = ftplib.FTP.ntransfercmd(self, cmd, rest)
+        if self._prot_p:
+            conn = self.context.wrap_socket(conn, server_hostname=self.host, session=self.sock.session)
+        return conn, size
+
+
 def pull_from_ftp() -> str:
     """One check of the FTP file. Returns updated | unchanged | waiting | rejected | error | disabled."""
     import ftplib
@@ -565,7 +579,7 @@ def pull_from_ftp() -> str:
             if not c["tls_verify"]:
                 ctx.check_hostname = False
                 ctx.verify_mode = ssl.CERT_NONE
-            ftp = ftplib.FTP_TLS(context=ctx, timeout=60)
+            ftp = _SessionReuseFTP_TLS(context=ctx, timeout=60)
         else:
             ftp = ftplib.FTP(timeout=60)
         try:
