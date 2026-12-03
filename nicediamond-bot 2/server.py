@@ -262,20 +262,22 @@ def run_tool(name: str, args: dict, customer: dict | None = None) -> dict:
                 details.append(f"Notes: {args['notes']}")
             notes = "\n".join(details) or None
             kind = args.get("request_type", "quote")
-            stocks = ", ".join(str(s) for s in (args.get("stock_numbers") or []))
-            out = inv.record_request(args.get("stock_numbers"), who, contact, kind, notes)
+            stock_list = inv.expand_pairs(args.get("stock_numbers") or [])
+            stocks = ", ".join(stock_list)
+            out = inv.record_request(stock_list, who, contact, kind, notes)
             if out.get("ok"):
                 stone_lines = []
-                for s_no in (args.get("stock_numbers") or []):
+                for s_no in stock_list:
                     d = inv.get_diamond(str(s_no))
                     if "error" in d:
                         stone_lines.append(f"Stock #{s_no}: details not found")
                         continue
                     stone_lines.append(
-                        f"Stock #{s_no}: {d.get('carat')} ct {d.get('shape')}, {d.get('color')} color, "
+                        f"Stock #{s_no}: {d.get('carat')} ct {d.get('shape')}, {d.get('color')}, "
                         f"{d.get('clarity')} clarity, {d.get('measurements_mm') or 'measurements n/a'}, "
                         f"lab {d.get('lab') or 'none'}, certificate {d.get('certificate_number') or 'n/a'}, "
-                        f"total ${d.get('total_price')} (${d.get('price_per_carat')}/ct), "
+                        f"quoted total ${d.get('total_price')} (${d.get('price_per_carat')}/ct), "
+                        f"CSV total ${inv.csv_total(str(s_no))}, "
                         f"treatments: {d.get('treatments') or 'none listed'}")
                 notify_sales(f"Nice Diamonds {kind} request: {stocks} from {who or 'customer'}",
                              f"Type: {kind}\nStones:\n" + "\n".join(stone_lines) + "\n\n"
@@ -557,7 +559,8 @@ def hold(body: HoldIn, request: Request):
     out = run_tool("request_quote_or_hold", {"stock_numbers": [stock], "request_type": "hold"}, customer)
     if "error" in out:
         raise HTTPException(400, out["error"])
-    return {"ok": True, "message": f"Hold request sent to our sales team for stock #{stock}. They will confirm with you shortly."}
+    listed = " and ".join(f"#{s}" for s in inv.expand_pairs([stock]))
+    return {"ok": True, "message": f"Hold request sent to our sales team for stock {listed}. They will confirm with you shortly."}
 
 
 @app.post("/api/chat")
