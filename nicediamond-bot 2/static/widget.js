@@ -1,7 +1,7 @@
 /*
  * Nice Diamonds inventory chat widget. One <script> tag, no dependencies.
  *   <script src="https://YOUR-SERVER/widget.js" defer></script>
- * Optional attributes on the tag:  data-api="https://YOUR-SERVER"  data-title="Diamond Assistant"
+ * Optional attributes on the tag:  data-api="https://YOUR-SERVER"  data-title="Nice Diamonds AI Concierge"
  * Rendered inside a Shadow DOM, so the host site's CSS cannot affect it (and vice versa).
  */
 (function () {
