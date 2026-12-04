@@ -425,7 +425,7 @@ def _chat_gemini(turns: list[dict], state: dict) -> str:
 
 # --------------------------------------------------------------------------- web app
 
-app = FastAPI(title="Nice Diamonds inventory chatbot")
+app = FastAPI(title="Nice Diamonds AI Concierge")
 _origins = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o.strip()]
 if _origins:
     app.add_middleware(CORSMiddleware, allow_origins=_origins, allow_methods=["POST", "GET"],
