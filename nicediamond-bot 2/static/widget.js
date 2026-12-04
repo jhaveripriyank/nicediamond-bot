@@ -10,7 +10,7 @@
 
   var script = document.currentScript || document.querySelector('script[src*="widget.js"]');
   var API = (script && script.getAttribute('data-api')) || (script ? new URL(script.src).origin : '');
-  var TITLE = (script && script.getAttribute('data-title')) || 'Diamond Assistant';
+  var TITLE = (script && script.getAttribute('data-title')) || 'Nice Diamonds AI Concierge';
   // Set by your website for logged-in users only. The chatbot refuses requests without a valid token.
   var TOKEN = (script && script.getAttribute('data-token')) || '';
   var SUGGESTIONS = [
@@ -59,7 +59,7 @@
 .chip{border:1px solid var(--line);background:#fff;color:var(--ink2);padding:6px 10px;border-radius:999px;font-family:inherit;font-size:13px;cursor:pointer}\
 .chip:hover{border-color:var(--gold);color:var(--ink)}\
 .strip{position:relative;align-self:stretch;min-width:0}\
-.arr{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--ink);box-shadow:0 2px 8px rgba(10,20,40,.18);cursor:pointer;font-size:22px;line-height:1;display:flex;align-items:center;justify-content:center;padding:0}\
+.arr{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:34px;height:34px;border-radius:50%;border:1px solid var(--ink2);background:var(--ink2);color:#fff;box-shadow:0 2px 8px rgba(10,20,40,.25);cursor:pointer;font-size:22px;line-height:1;display:flex;align-items:center;justify-content:center;padding:0}\
 .arr:hover{border-color:var(--gold)}.arr.l{left:-6px}.arr.r{right:-6px}\
 .cards{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 8px;scroll-snap-type:x proximity;margin:0 -4px}\
 .card{flex:0 0 220px;scroll-snap-align:start;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}\
@@ -89,7 +89,7 @@ textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:10px;padd
  <section class="panel" role="dialog" aria-label="Diamond inventory chat">\
   <div class="hd"><div><b></b><small>Search our live inventory</small></div><div><button class="x exp" aria-label="Expand chat" title="Expand">&#x2922;</button><button class="x" aria-label="Close chat">&times;</button></div></div>\
   <div class="log" role="log" aria-live="polite"></div>\
-  <div class="ft"><form><textarea rows="1" maxlength="1000" aria-label="Your message" placeholder="e.g. 2ct oval, G-H, VS2 or better"></textarea><button class="send" aria-label="Send">&#10148;</button></form>\
+  <div class="ft"><form><textarea rows="1" maxlength="1000" aria-label="Your message" placeholder="&quot;2ct Oval, G-H, VS2+&quot; OR &quot;2ct Shield, Treated Black&quot;"></textarea><button class="send" aria-label="Send">&#10148;</button></form>\
   <div class="note">Availability and prices are subject to confirmation by our team.</div></div>\
  </section>\
 </div>';
@@ -202,7 +202,7 @@ textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:10px;padd
       lines.push(parts.join('\n'), '');
     });
     var body = lines.join('\n');
-    window.location.href = 'mailto:?subject=' + encodeURIComponent('Diamonds from Nice Diamonds') +
+    window.location.href = 'mailto:?subject=' + encodeURIComponent('Diamonds for you!') +
       '&body=' + encodeURIComponent(body);
   }
 
@@ -225,13 +225,8 @@ textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:10px;padd
       var links = '';
       if (safeUrl(c.video_url)) links += '<a class="btn alt" target="_blank" rel="noopener noreferrer" href="' + esc(watchUrl(c.video_url)) + '">Video</a>';
       if (safeUrl(c.certificate_image_url)) links += '<a class="btn alt" target="_blank" rel="noopener noreferrer" href="' + esc(safeUrl(c.certificate_image_url)) + '">Certificate</a>';
-      var vid = safeUrl(c.video_url);
-      var player = /\/embed\//.test(vid)
-        ? '<div class="vid"><iframe src="' + esc(vid) + '" title="Video of stock ' + esc(c.stock_number) + '" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>'
-        : '';
       el.innerHTML =
         (img ? '<a class="img" href="' + esc(img) + '" target="_blank" rel="noopener noreferrer" aria-label="Open full photo of stock ' + esc(c.stock_number) + '"></a>' : '<div class="img">No image</div>') +
-        player +
         '<div class="cb"><div class="t">' + esc(c.carat) + ' ct ' + esc(c.shape) + '</div>' +
         (sub ? '<div class="s">' + sub + '</div>' : '') +
         (c.measurements_mm ? '<div class="n">' + esc(c.measurements_mm) + ' mm</div>' : '') +
