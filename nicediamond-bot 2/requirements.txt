@@ -1,4 +1,4 @@
-fastapi>=0.115
+fastapi==0.115.6
 uvicorn[standard]>=0.30
 anthropic>=0.40
 pandas>=2.0
