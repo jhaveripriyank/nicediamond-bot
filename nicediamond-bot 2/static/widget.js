@@ -36,7 +36,7 @@
  font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink)}\
 .fab{position:fixed;right:20px;bottom:20px;z-index:2147483000;display:flex;align-items:center;gap:8px;border:0;cursor:pointer;\
  background:var(--ink);color:#fff;padding:13px 18px;border-radius:999px;font-family:inherit;font-weight:600;font-size:14px;box-shadow:0 6px 24px rgba(10,20,40,.3)}\
-.fab:hover{background:#0d1522}.fab:focus-visible,.send:focus-visible,.chip:focus-visible,textarea:focus-visible,.x:focus-visible,.btn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}\
+.fab:hover{background:#0d1522}.fab:focus-visible,.send:focus-visible,.chip:focus-visible,.q:focus-visible,.x:focus-visible,.btn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}\
 .fab svg{width:18px;height:18px}\
 .panel{position:fixed;right:20px;bottom:20px;z-index:2147483001;width:400px;max-width:calc(100vw - 24px);height:640px;max-height:calc(100vh - 40px);\
  background:var(--bg);border-radius:16px;box-shadow:0 12px 48px rgba(10,20,40,.28);display:none;flex-direction:column;overflow:hidden;border:1px solid var(--line)}\
@@ -76,7 +76,8 @@ a.img{display:flex;text-decoration:none;cursor:zoom-in}\
 .btn.alt{background:#fff;color:var(--ink)}.btn.hold{background:var(--gold);border-color:var(--gold)}.btn:hover{opacity:.88}\
 .ft{border-top:1px solid var(--line);background:#fff;padding:10px}\
 form{display:flex;gap:8px;align-items:flex-end}\
-textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-family:inherit;font-size:14px;line-height:1.35;color:var(--ink);max-height:96px;min-height:40px}\
+.q{flex:1;min-width:0;resize:none;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-family:inherit;font-size:14px;line-height:1.35;color:var(--ink);max-height:96px;min-height:40px}\
+.q::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\
 .send{border:0;background:var(--gold);color:#fff;width:42px;height:40px;border-radius:10px;cursor:pointer;font-size:18px}\
 .send:disabled{opacity:.45;cursor:default}\
 .note{font-size:11px;color:var(--mute);text-align:center;margin-top:6px}\
@@ -89,13 +90,13 @@ textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:10px;padd
  <section class="panel" role="dialog" aria-label="Diamond inventory chat">\
   <div class="hd"><div><b></b><small>Search our live inventory</small></div><div><button class="x exp" aria-label="Expand chat" title="Expand">&#x2922;</button><button class="x" aria-label="Close chat">&times;</button></div></div>\
   <div class="log" role="log" aria-live="polite"></div>\
-  <div class="ft"><form><textarea rows="1" maxlength="1000" aria-label="Your message" placeholder="&quot;2ct Oval, G-H, VS2+&quot; OR &quot;2ct Shield, Treated Black&quot;"></textarea><button class="send" aria-label="Send">&#10148;</button></form>\
+  <div class="ft"><form><input class="q" type="text" maxlength="1000" aria-label="Your message" placeholder="2ct Oval, G-H, VS2+ OR 2ct Shield, Treated Black"><button class="send" aria-label="Send">&#10148;</button></form>\
   <div class="note">Availability and prices are subject to confirmation by our team.</div></div>\
  </section>\
 </div>';
 
   var $ = function (s) { return root.querySelector(s); };
-  var fab = $('.fab'), panel = $('.panel'), log = $('.log'), ta = $('textarea'), send = $('.send'), form = $('form');
+  var fab = $('.fab'), panel = $('.panel'), log = $('.log'), ta = $('.q'), send = $('.send'), form = $('form');
   $('.hd b').textContent = TITLE;
 
   function esc(s) {
